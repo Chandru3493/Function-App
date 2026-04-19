@@ -1,12 +1,9 @@
-FROM python:3.12-alpine
+FROM mcr.microsoft.com/azure-functions/python:4-python3.12
 
-WORKDIR /app
+ENV AzureWebJobsScriptRoot=/home/site/wwwroot \
+    AzureFunctionsJobHost__Logging__Console__IsEnabled=true
 
-COPY requirements.txt .
-RUN pip install --no-cache-dir -r requirements.txt
+COPY requirements.txt /home/site/wwwroot/requirements.txt
+RUN pip install --no-cache-dir -r /home/site/wwwroot/requirements.txt
 
-COPY src/ ./src/
-
-EXPOSE 8080
-
-CMD ["uvicorn", "src.main:app", "--host", "0.0.0.0", "--port", "8080"]
+COPY . /home/site/wwwroot

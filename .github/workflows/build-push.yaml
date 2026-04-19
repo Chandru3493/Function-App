@@ -4,7 +4,8 @@ on:
   push:
     branches: [main]
     paths:
-      - "src/**"
+      - "**/*.py"
+      - "**/*.json"
       - "Dockerfile"
       - "requirements.txt"
   workflow_dispatch:
@@ -18,6 +19,8 @@ env:
   ACR_NAME: cloudzenprodacr
   IMAGE_NAME: task-manager
   IMAGE_TAG: latest
+  FUNCTION_APP_NAME: cloudzen-prod-function
+  RESOURCE_GROUP: cloudzen-prod-rg
 
 jobs:
   build-and-push:
@@ -53,6 +56,20 @@ jobs:
             -t ${{ env.ACR_NAME }}.azurecr.io/${{ env.IMAGE_NAME }}:${{ github.sha }} \
             .
 
+      - name: Deploy to Azure Function App
+        run: |
+          az functionapp config container set \
+            --name ${{ env.FUNCTION_APP_NAME }} \
+            --resource-group ${{ env.RESOURCE_GROUP }} \
+            --image ${{ env.ACR_NAME }}.azurecr.io/${{ env.IMAGE_NAME }}:${{ env.IMAGE_TAG }} \
+            --registry-server ${{ env.ACR_NAME }}.azurecr.io
+
+      - name: Restart Function App
+        run: |
+          az functionapp restart \
+            --name ${{ env.FUNCTION_APP_NAME }} \
+            --resource-group ${{ env.RESOURCE_GROUP }}
+
       - name: Purge old images from ACR
         run: |
           az acr run \
@@ -62,7 +79,8 @@ jobs:
 
       - name: Summary
         run: |
-          echo "### Image pushed successfully 🚀" >> $GITHUB_STEP_SUMMARY
+          echo "### Deployed successfully 🚀" >> $GITHUB_STEP_SUMMARY
           echo "- **Image:** \`${{ env.ACR_NAME }}.azurecr.io/${{ env.IMAGE_NAME }}:${{ env.IMAGE_TAG }}\`" >> $GITHUB_STEP_SUMMARY
           echo "- **Commit tag:** \`${{ github.sha }}\`" >> $GITHUB_STEP_SUMMARY
+          echo "- **Function App:** \`${{ env.FUNCTION_APP_NAME }}\`" >> $GITHUB_STEP_SUMMARY
           echo "- **Platforms:** \`linux/amd64, linux/arm64\`" >> $GITHUB_STEP_SUMMARY
